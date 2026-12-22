@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "retailcrm_mcp": {
+      "type": "http",
+      "url": "https://mcp.rcrm-tech.ru/mcp"
+    }
+  }
+}

@@ -7,11 +7,11 @@ description: "Use retailcrm_mcp to work with the official RetailCRM GraphQL API:
 
 Communicate with the user in the language of their request.
 
-Work with RetailCRM only through `retailcrm_mcp`. Do not bypass `retailcrm_mcp` with direct HTTP requests or use guessed API methods.
+Work with RetailCRM only through the connected `retailcrm_mcp` server, including its plugin-qualified name in clients such as Claude Code. If multiple matching connections are active, ask the user which connection to use. Do not bypass `retailcrm_mcp` with direct HTTP requests or use guessed API methods.
 
 Do not request, expose, or store access tokens.
 
-If `retailcrm_mcp` is unavailable or returns `401`/`403`, explain that its connection or authentication must be configured outside this skill, then stop. Do not request a token or bypass MCP with direct HTTP requests.
+If `retailcrm_mcp` is unavailable, ask the user to check the connection in their MCP client. For a `401`, ask the user to sign in again using the client's browser authorization flow, or check their PAT configuration if they use token-based authentication. For a `403`, explain that access was denied and ask the user to check MCP availability and their permissions. Stop until the issue is resolved. Authentication is managed by the client outside this skill. Do not request a token or bypass MCP with direct HTTP requests.
 
 ## Work with requests
 

@@ -49,104 +49,97 @@ claude plugin install retailcrm@retailcrm-plugin
 
 После установки запустите новую сессию Claude Code, чтобы плагин стал доступен.
 
-Установка плагина не требует OAuth-входа. Для обращения к RetailCRM MCP необходимо отдельно настроить персональный токен.
+## Подключение через OAuth
 
-## Аутентификация и подключение MCP
+Плагин уже содержит конфигурацию MCP-сервера. Для подключения вашей учётной записи RetailCRM:
 
-### Получение персонального токена
+1. Откройте `/mcp` в новой сессии и выберите сервер RetailCRM.
+2. Пройдите вход в браузере, выберите нужную CRM, подтвердите подключение и выполните 2FA, если она требуется.
+3. Вернитесь в клиент, убедитесь, что MCP подключён, и отправьте [проверочный запрос](#проверочный-запрос).
 
-Создайте персональное MCP-подключение в RetailCRM и скопируйте MCP URL и токен. В примерах ниже используйте MCP URL из CRM. [Инструкция RetailCRM](https://docs.retailcrm.ru/users/ai/mcp/connection/#h-1)
+OAuth должен быть доступен в выбранной CRM. Подключение работает с правами вашего пользователя. Для перехода на другую CRM выйдите из MCP-подключения в клиенте и выполните авторизацию заново.
 
-Используйте отдельный токен с минимально необходимыми правами. Не добавляйте значение токена в репозиторий, конфигурационные файлы или сообщения агенту.
+### Standalone-подключение через OAuth
 
-Если клиент использует переменную окружения, сохраните токен до его запуска.
+Если нужен только MCP-сервер, добавьте его вручную в выбранный клиент:
 
 ```bash
-export RETAILCRM_TOKEN="ваш-персональный-токен"
+codex mcp add retailcrm_mcp --url https://mcp.rcrm-tech.ru/mcp
 ```
 
-Для текущей сессии PowerShell:
+```bash
+claude mcp add --transport http --scope user retailcrm_mcp https://mcp.rcrm-tech.ru/mcp
+```
+
+Завершите авторизацию в браузере через `/mcp`. При standalone-подключении доступны инструменты MCP, а skill `use-retailcrm` устанавливается вместе с плагином.
+
+## Подключение по токену (PAT)
+
+Этот способ подходит для персональных MCP-подключений, отдельных MCP-агентов и клиентов с авторизацией по токену.
+
+Если у вас уже настроено подключение по PAT, можете продолжать им пользоваться. Для перехода на OAuth удалите ручное подключение и включите [MCP-сервер из плагина](#подключение-через-oauth).
+
+Создайте [персональное MCP-подключение](https://docs.retailcrm.ru/users/ai/mcp/connection/#h-1) или подключение [отдельного MCP-агента](https://docs.retailcrm.ru/users/ai/mcp/connection/#h-2) в RetailCRM и скопируйте MCP URL и токен. Используйте токен с необходимыми правами и MCP URL, показанный в CRM.
+
+Для клиентов командной строки задайте переменную окружения до запуска клиента:
+
+```bash
+export RETAILCRM_TOKEN="ваш-mcp-токен"
+```
+
+В PowerShell:
 
 ```powershell
-$env:RETAILCRM_TOKEN = "ваш-персональный-токен"
+$env:RETAILCRM_TOKEN = "ваш-mcp-токен"
 ```
+
+Храните токен в настройках авторизации клиента или переменной окружения. Не добавляйте его в репозиторий или сообщения агенту.
 
 ### OpenAI Codex
 
-Добавьте сервер в `~/.codex/config.toml`:
+Ручная конфигурация сервера с именем `retailcrm_mcp` имеет приоритет над конфигурацией из плагина. Добавьте или настройте её для PAT:
 
-```toml
-[mcp_servers.retailcrm_mcp]
-url = "https://mcp.rcrm-tech.ru/mcp"
-bearer_token_env_var = "RETAILCRM_TOKEN"
-enabled = true
-enabled_tools = [
-  "GqlSearchOperations",
-  "GqlDescribeOperations",
-  "GqlDescribeTypes",
-  "GqlExecuteOperation",
-]
+```bash
+codex mcp add retailcrm_mcp --url https://mcp.rcrm-tech.ru/mcp --bearer-token-env-var RETAILCRM_TOKEN
 ```
-
-Перезапустите Codex и проверьте подключение командой `/mcp`.
 
 ### Claude Code
 
-Создайте или дополните файл `.mcp.json` в корне проекта:
+Если плагин установлен, отключите его встроенный MCP-сервер `plugin:retailcrm:retailcrm_mcp` через `/mcp`, чтобы использовать подключение по PAT вместе со skill. Добавьте отдельный сервер:
 
-```json
-{
-  "mcpServers": {
-    "retailcrm_mcp": {
-      "type": "http",
-      "url": "https://mcp.rcrm-tech.ru/mcp",
-      "headers": {
-        "Authorization": "Bearer ${RETAILCRM_TOKEN}"
-      }
-    }
-  }
-}
+```bash
+claude mcp add --transport http --scope user retailcrm_mcp https://mcp.rcrm-tech.ru/mcp \
+  --header 'Authorization: Bearer ${RETAILCRM_TOKEN}'
 ```
 
-Перезапустите Claude Code и проверьте подключение командой `/mcp`. В репозиторий можно добавлять конфигурацию со ссылкой на переменную окружения, но не само значение токена.
-
-## Standalone-подключение MCP
-
-RetailCRM MCP можно использовать без установки плагина:
-
-1. Получите персональный токен и сохраните его в `RETAILCRM_TOKEN`, как описано выше.
-2. Добавьте сервер в OpenAI Codex:
-
-   ```bash
-   codex mcp add retailcrm_mcp \
-     --url https://mcp.rcrm-tech.ru/mcp \
-     --bearer-token-env-var RETAILCRM_TOKEN
-   ```
-
-3. Добавьте сервер в Claude Code:
-
-   ```bash
-   claude mcp add --transport http retailcrm_mcp https://mcp.rcrm-tech.ru/mcp \
-     --header 'Authorization: Bearer ${RETAILCRM_TOKEN}'
-   ```
-
-4. Перезапустите клиент и проверьте доступность `retailcrm_mcp` через `/mcp`.
-
-В standalone-режиме инструменты MCP будут доступны, но skill `use-retailcrm` и его правила построения, проверки и безопасного выполнения операций установлены не будут.
+Перезапустите клиент и проверьте подключение `retailcrm_mcp` через `/mcp`. Этот способ подключения доступен и без плагина.
 
 ## Подключение в других приложениях
+
+### ChatGPT
+
+Для пользовательских MCP-плагинов необходимы соответствующие возможности тарифа и разрешения рабочего пространства ChatGPT.
+
+1. Откройте _Plugins → Add custom MCP server_ (или _Apps → Create_ в прежнем интерфейсе).
+2. Укажите название `retailcrm_mcp`, MCP URL `https://mcp.rcrm-tech.ru/mcp` и авторизацию **OAuth**.
+3. Создайте плагин, пройдите вход в браузере и выберите CRM. Убедитесь, что ChatGPT обнаружил инструменты сервера.
+4. В новой беседе выберите подключение и отправьте [проверочный запрос](#проверочный-запрос).
+
+[Подключение MCP-сервера в ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 
 ### Алиса AI
 
 Режим «Действуй!» доступен в России с опцией «Алиса Плюс».
 
 1. Откройте [Алису AI](https://alice.yandex.ru/) и выберите _Действуй! → Плагины_. Нажмите **Новый плагин**.
-2. Укажите название `retailcrm_mcp`, описание «Работа с заказами и клиентами RetailCRM» и **Адрес MCP-сервера** из RetailCRM.
-3. В разделе _Дополнительно_ выберите протокол **Streamable HTTP** и способ авторизации **API-токен**. Заполните поля:
+2. Укажите название `retailcrm_mcp`, описание «Работа с заказами и клиентами RetailCRM» и адрес `https://mcp.rcrm-tech.ru/mcp`.
+3. В разделе _Дополнительно_ выберите протокол **Streamable HTTP**, оставьте способ авторизации по умолчанию и нажмите **Создать**.
+4. Подтвердите подключение, пройдите авторизацию RetailCRM в браузере и выберите CRM. Откройте новый чат в режиме «Действуй!» и отправьте [проверочный запрос](#проверочный-запрос).
+
+Для [подключения по PAT](#подключение-по-токену-pat) в разделе _Дополнительно_ выберите способ авторизации **API-токен**, затем заполните поля:
    - **Имя HTTP-заголовка** — `Authorization`.
    - **Шаблон HTTP-заголовка** — `Bearer {token}` с фигурными скобками.
    - **Токен аккаунта** — токен MCP-подключения из RetailCRM.
-4. Нажмите **Создать**. Если Алиса запросит подтверждение подключения, подтвердите его. Откройте новый чат в режиме «Действуй!» и отправьте [проверочный запрос](#проверочный-запрос).
 
 [Справка Алисы AI](https://alice.yandex.ru/support/ru/assistant/chat/agent-act)
 
@@ -155,9 +148,10 @@ RetailCRM MCP можно использовать без установки пл
 Для настройки нужно приложение Grok Bot для компьютера и подписка с доступом к нему. [Доступ и установка Grok Bot](https://docs.grok.com/grok-bot/get-started)
 
 1. В Grok Bot откройте _Connect apps_ и выберите **Add a custom connector**.
-2. В поле **Name** введите `retailcrm_mcp`. Выберите тип **Remote HTTPS** и укажите MCP URL из RetailCRM в поле **Server URL**.
-3. Добавьте HTTP-заголовок `Authorization` со значением `Bearer <токен>`. Замените `<токен>` токеном из RetailCRM.
-4. Нажмите **Add plugin**. В новом чате наберите `@`, выберите коннектор и отправьте [проверочный запрос](#проверочный-запрос).
+2. В поле **Name** введите `retailcrm_mcp`. Выберите тип **Remote HTTPS** и укажите `https://mcp.rcrm-tech.ru/mcp` в поле **Server URL**. Оставьте поля заголовков и OAuth Client ID пустыми для автоматической авторизации.
+3. Нажмите **Add plugin**, выберите авторизацию коннектора и завершите вход в браузере. В новом чате наберите `@`, выберите коннектор и отправьте [проверочный запрос](#проверочный-запрос).
+
+Для [подключения по PAT](#подключение-по-токену-pat) при настройке добавьте HTTP-заголовок `Authorization` со значением `Bearer <токен>`.
 
 [Справка Grok Bot](https://docs.grok.com/grok-bot/computer-and-apps#connect-an-app)
 
@@ -165,18 +159,19 @@ RetailCRM MCP можно использовать без установки пл
 
 Пользовательские MCP-коннекторы доступны на тарифах Pro, Max и Enterprise. В рабочем пространстве Enterprise добавление коннекторов может разрешить администратор.
 
-1. Откройте вкладку _Plugins_. Через **Add custom** выберите **Add MCP connector**, затем **Remote**.
-2. Введите название `retailcrm_mcp` и MCP URL из RetailCRM.
-3. В разделе _Advanced_ выберите **Streamable HTTP** и **API Key**. В поле **API Key** вставьте сам токен из RetailCRM. Perplexity добавит префикс `Bearer`.
-4. Отметьте подтверждение в форме и нажмите **Add**. Откройте карточку коннектора и включите его.
+1. Откройте _Plugins → Add custom → Import plugin from GitHub_ и укажите `https://github.com/retailcrm/mcp-plugin`.
+2. Убедитесь, что на странице плагина появились коннектор `retailcrm_mcp` и навык `use-retailcrm`.
+3. Подключите коннектор и пройдите OAuth-авторизацию в браузере. В новой сессии Computer попросите применить навык к [проверочному запросу](#проверочный-запрос).
 
-Чтобы добавить навык, откройте _Plugins → Add custom → Import plugin from GitHub_ и укажите `https://github.com/retailcrm/mcp-plugin`. Убедитесь, что на странице плагина появился `use-retailcrm`. В новой сессии Computer попросите применить навык к [проверочному запросу](#проверочный-запрос).
+Для standalone-подключения откройте _Plugins → Add custom → Add MCP connector → Remote_, укажите `retailcrm_mcp` и `https://mcp.rcrm-tech.ru/mcp`, в разделе _Advanced_ выберите **Streamable HTTP** и **OAuth**. Для [PAT](#подключение-по-токену-pat) выберите **API Key** и вставьте токен без префикса `Bearer`.
+
+Чтобы использовать skill с подключением по PAT, скачайте ZIP выпуска, упакуйте папку `skills/use-retailcrm` в отдельный ZIP и загрузите через _Plugins → Add custom → Upload plugin or skill_. Выберите вручную настроенный коннектор в новой сессии.
 
 [Добавление MCP-коннектора](https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors) · [Импорт плагина](https://www.perplexity.ai/help-center/en/articles/2026100802-create-or-upload-a-custom-plugin)
 
-### QwenWork
+### QwenWork (PAT)
 
-Войдите в личное рабочее пространство QwenWork для Windows или macOS. [Скачать QwenWork](https://qwenwork.ai/download)
+Войдите в личное рабочее пространство QwenWork для Windows или macOS и получите [токен MCP-подключения](#подключение-по-токену-pat). [Скачать QwenWork](https://qwenwork.ai/download)
 
 1. Откройте _Skills & extensions → Connectors → Add → Fill in Config Manually_.
 2. Выберите **Streamable HTTP**. В поле **Server Name** введите `retailcrm_mcp`, в поле **Server URL** укажите MCP URL из RetailCRM.
@@ -190,14 +185,10 @@ RetailCRM MCP можно использовать без установки пл
 ### ZCode
 
 1. В ZCode откройте _Settings → MCP Servers_ и нажмите **New**.
-2. На вкладке _Form_ выберите область **User** и тип **HTTP**. Укажите название `retailcrm_mcp` и MCP URL из RetailCRM.
-3. В поле **Headers (optional)** укажите заголовок в формате JSON. Замените `<токен>` токеном MCP-подключения.
+2. На вкладке _Form_ выберите область **User** и тип **HTTP**. Укажите название `retailcrm_mcp` и URL `https://mcp.rcrm-tech.ru/mcp`. Оставьте поле **Headers (optional)** пустым.
+3. Нажмите **Save**, выберите **Open authorization** для сервера и пройдите вход в браузере. В новой сессии отправьте [проверочный запрос](#проверочный-запрос).
 
-   ```json
-   {"Authorization": "Bearer <токен>"}
-   ```
-
-4. Нажмите **Save** и убедитесь, что сервер подключился. В новой сессии отправьте [проверочный запрос](#проверочный-запрос).
+Для [подключения по PAT](#подключение-по-токену-pat) укажите в **Headers (optional)** JSON `{"Authorization": "Bearer <токен>"}`.
 
 Чтобы добавить навык, скопируйте [папку `use-retailcrm`](https://github.com/retailcrm/mcp-plugin/tree/main/skills/use-retailcrm) целиком в `~/.zcode/skills/`.
 
@@ -205,34 +196,37 @@ RetailCRM MCP можно использовать без установки пл
 
 ### Kimi Code
 
-1. [Сохраните токен в `RETAILCRM_TOKEN`](#настройка-токена). Создайте или дополните `~/.kimi-code/mcp.json`. Используйте MCP URL из RetailCRM.
+1. Создайте или дополните `~/.kimi-code/mcp.json`:
 
    ```json
    {
      "mcpServers": {
        "retailcrm_mcp": {
-         "url": "https://mcp.rcrm-tech.ru/mcp",
-         "bearerTokenEnvVar": "RETAILCRM_TOKEN"
+         "url": "https://mcp.rcrm-tech.ru/mcp"
        }
      }
    }
    ```
 
 2. Чтобы добавить навык, скопируйте [папку `use-retailcrm`](https://github.com/retailcrm/mcp-plugin/tree/main/skills/use-retailcrm) целиком в `~/.kimi-code/skills/`.
-3. Запустите `kimi` из того же терминала. В новой сессии проверьте состояние сервера через `/mcp` и отправьте [проверочный запрос](#проверочный-запрос). Чтобы открыть локальный веб-интерфейс, выполните `kimi web` в терминале с заданной переменной `RETAILCRM_TOKEN`.
+3. Запустите `kimi` и выполните `/mcp-config login retailcrm_mcp`. Пройдите вход в браузере, проверьте состояние подключения и отправьте [проверочный запрос](#проверочный-запрос).
+
+Для [подключения по PAT](#подключение-по-токену-pat) добавьте в конфигурацию сервера поле `"bearerTokenEnvVar": "RETAILCRM_TOKEN"` и задайте эту переменную перед запуском `kimi` или `kimi web`.
 
 [Настройка MCP в Kimi Code](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/mcp) · [Kimi Code в браузере](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/web.html)
 
 ### Qwen Code
 
-1. [Сохраните токен в `RETAILCRM_TOKEN`](#настройка-токена) и добавьте MCP-сервер из того же терминала. Используйте MCP URL из RetailCRM. Сохраните одинарные кавычки вокруг заголовка, чтобы клиент подставил токен при подключении.
+1. Добавьте MCP-сервер:
 
    ```bash
-   qwen mcp add --transport http retailcrm_mcp https://mcp.rcrm-tech.ru/mcp --header 'Authorization: Bearer ${RETAILCRM_TOKEN}'
+   qwen mcp add --transport http retailcrm_mcp https://mcp.rcrm-tech.ru/mcp
    ```
 
 2. Чтобы добавить навык, скопируйте [папку `use-retailcrm`](https://github.com/retailcrm/mcp-plugin/tree/main/skills/use-retailcrm) целиком в `~/.qwen/skills/`.
-3. Выполните `qwen mcp list` и убедитесь, что у `retailcrm_mcp` статус `Connected`. Запустите `qwen` из того же терминала и отправьте [проверочный запрос](#проверочный-запрос).
+3. Запустите `qwen`, откройте `/mcp`, выберите `retailcrm_mcp` и выполните OAuth-авторизацию. После подключения отправьте [проверочный запрос](#проверочный-запрос).
+
+Для [подключения по PAT](#подключение-по-токену-pat) задайте переменную окружения `RETAILCRM_TOKEN` и добавьте к команде `qwen mcp add` параметр `--header 'Authorization: Bearer ${RETAILCRM_TOKEN}'`.
 
 [Настройка MCP в Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/) · [Навыки Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/)
 
